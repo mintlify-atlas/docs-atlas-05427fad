@@ -1,0 +1,245 @@
+---
+title: Installation
+description: Install Dispatch and configure your worker agents
+---
+
+## Prerequisites
+
+<Note>
+  **Claude Code is required as the host.** Dispatch runs as a skill inside Claude Code. The host session plans tasks and spawns workers.
+</Note>
+
+**Required:**
+- [Claude Code](https://docs.anthropic.com/en/docs/claude-code) CLI (`claude`) — the dispatcher host
+
+**Optional (for multi-model dispatch):**
+- [Cursor CLI](https://docs.cursor.com/) (`agent`) — access to GPT, Gemini, and other models
+- [Codex CLI](https://github.com/openai/codex) (`codex`) — OpenAI models
+- Any CLI that accepts a prompt argument
+
+<Warning>
+  You need at least Claude Code installed. Worker CLIs (Cursor, Codex) are optional—Dispatch can use Claude Code as both host and worker.
+</Warning>
+
+## Installation
+
+Install Dispatch using the skills CLI:
+
+<CodeGroup>
+```bash User-level (all projects)
+npx skills add bassimeledath/dispatch -g
+```
+
+```bash Project-level (team-shared)
+npx skills add bassimeledath/dispatch
+```
+</CodeGroup>
+
+### User-level vs Project-level
+
+- **User-level (`-g`)**: Available in all your projects. Config stored at `~/.dispatch/config.yaml`
+- **Project-level**: Installed in `.claude/skills/dispatch`. Config still at `~/.dispatch/config.yaml` (user-specific)
+
+<Note>
+  Even for project-level installs, the config file is user-level (`~/.dispatch/config.yaml`). This prevents committing API keys or personal model preferences to version control.
+</Note>
+
+## First-Run Setup
+
+On first use, Dispatch automatically:
+
+1. **Detects available CLIs** (`claude`, `agent`, `codex`)
+2. **Discovers models** by running `agent models` (if Cursor is available)
+3. **Asks you to choose a default model**
+4. **Generates `~/.dispatch/config.yaml`** with all detected models
+
+<Steps>
+  <Step title="Trigger first-run setup">
+    Run any dispatch command:
+    ```bash
+    /dispatch test the first-run setup
+    ```
+  </Step>
+  
+  <Step title="Dispatch detects your CLIs">
+    ```
+    Found Cursor CLI (15 models) and Claude Code. Notable models:
+      - opus (Claude) — best for complex tasks
+      - sonnet (Claude) — fast and capable
+      - gpt-5.3-codex (GPT) — strong for code
+    
+    Which model should be your default?
+      1. opus (Recommended)
+      2. sonnet
+      3. gpt-5.3-codex
+    ```
+  </Step>
+  
+  <Step title="Choose your default model">
+    Type your choice (e.g., `opus`)
+  </Step>
+  
+  <Step title="Config is generated">
+    ```
+    Config created at ~/.dispatch/config.yaml with 15 models. Default: opus.
+    Dispatched test-setup using opus. Plan: ...
+    ```
+  </Step>
+</Steps>
+
+## Configuration File
+
+Dispatch generates `~/.dispatch/config.yaml` with this structure:
+
+```yaml
+default: opus  # Your chosen default model
+
+backends:
+  claude:
+    command: >
+      env -u CLAUDE_CODE_ENTRYPOINT -u CLAUDECODE
+      claude -p --dangerously-skip-permissions
+  cursor:
+    command: >
+      agent -p --force --workspace "$(pwd)"
+  codex:
+    command: >
+      codex exec --full-auto -C "$(pwd)"
+
+models:
+  # Claude (stable aliases - auto-resolve to latest version)
+  opus:          { backend: claude }
+  sonnet:        { backend: claude }
+  haiku:         { backend: claude }
+  
+  # GPT / OpenAI
+  gpt-5.3-codex: { backend: codex }
+  gpt-5.2:       { backend: codex }
+  
+  # Gemini
+  gemini-3.1-pro: { backend: cursor }
+
+aliases:
+  security-reviewer:
+    model: opus
+    prompt: >
+      You are a security-focused reviewer. Prioritize OWASP Top 10
+      vulnerabilities, auth flaws, and injection risks.
+```
+
+### Config Sections
+
+<Accordion title="Backends">
+  CLI commands for each provider. Dispatch routes models through the appropriate backend:
+  
+  - **Claude backend**: No `--model` flag appended (CLI manages model selection)
+  - **Cursor backend**: `--model <id>` appended automatically
+  - **Codex backend**: `--model <id>` appended automatically
+</Accordion>
+
+<Accordion title="Models">
+  One-line entries mapping model names to backends:
+  
+  ```yaml
+  models:
+    opus:           { backend: claude }
+    gpt-5.3-codex:  { backend: codex }
+    gemini-3.1-pro: { backend: cursor }
+  ```
+  
+  To add a model: just add a line. Dispatch auto-discovers models if you reference one that's not in config.
+</Accordion>
+
+<Accordion title="Aliases">
+  Named shortcuts with optional role prompts:
+  
+  ```yaml
+  aliases:
+    security-reviewer:
+      model: opus
+      prompt: >
+        You are a security-focused reviewer...
+  ```
+  
+  Use in dispatch commands: `/dispatch have security-reviewer audit the auth flow`
+</Accordion>
+
+## Modifying Config
+
+You can edit `~/.dispatch/config.yaml` manually, or use natural language:
+
+```bash
+/dispatch add gpt-5.3 to my config
+/dispatch create a security-reviewer alias using opus
+/dispatch switch default to sonnet
+```
+
+Dispatch reads, edits, and writes the config file directly—no special commands needed.
+
+## Verification
+
+Verify your installation:
+
+<Steps>
+  <Step title="Check that dispatch is available">
+    In Claude Code, type `/dispatch` and you should see autocomplete or skill detection.
+  </Step>
+  
+  <Step title="Run a test dispatch">
+    ```bash
+    /dispatch use sonnet to list all files in the current directory
+    ```
+  </Step>
+  
+  <Step title="Check for the plan file">
+    ```bash
+    cat .dispatch/tasks/*/plan.md
+    ```
+    
+    You should see a checklist with items being checked off.
+  </Step>
+  
+  <Step title="Wait for completion">
+    The dispatcher will report when the task is done:
+    ```
+    list-files complete. Found 23 files.
+    Full report at .dispatch/tasks/list-files/output.md
+    ```
+  </Step>
+</Steps>
+
+<Note>
+  The `.dispatch/` directory is ephemeral. Delete it anytime to clean up task files.
+</Note>
+
+## Updating
+
+Update Dispatch to the latest version:
+
+```bash
+npx skills update
+```
+
+This updates all installed skills. Run `npx skills check` first to see what's changed.
+
+### Symlinked to a local clone?
+
+If your `.claude/skills/dispatch` is a symlink to a local git checkout, just pull:
+
+```bash
+cd /path/to/your/dispatch && git pull
+```
+
+Changes are picked up immediately—Claude Code hot-reloads skills from disk.
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get to a working example in under 5 minutes
+  </Card>
+  
+  <Card title="Configuration Guide" icon="gear" href="/guides/configuration">
+    Learn about backends, models, and aliases
+  </Card>
+</CardGroup>

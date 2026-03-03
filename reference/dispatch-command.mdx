@@ -1,0 +1,291 @@
+---
+title: "/dispatch Command Reference"
+description: "Complete syntax reference for the /dispatch command including model selection, config requests, and task delegation"
+---
+
+The `/dispatch` command is the primary interface for delegating tasks to background AI workers. It accepts natural language task descriptions and automatically plans, dispatches, and monitors work.
+
+## Basic Syntax
+
+The simplest form of `/dispatch` takes a task description:
+
+```bash
+/dispatch "task description"
+```
+
+**Examples:**
+
+```bash
+/dispatch "do a security review of this project"
+/dispatch "refactor the auth module to use JWT"
+/dispatch "write unit tests for the API endpoints"
+/dispatch "fix a typo in README.md"
+```
+
+<Note>
+The dispatcher immediately returns control to you after spawning the worker. You don't wait for completion.
+</Note>
+
+## Model Selection Syntax
+
+You can specify which model to use for a task by mentioning it in your prompt:
+
+```bash
+/dispatch "use [model] to [task]"
+/dispatch "have [model] [task]"
+```
+
+**Examples:**
+
+```bash
+/dispatch "use gemini-3.1-pro to review the API layer"
+/dispatch "have opus do a security review"
+/dispatch "use sonnet to write tests for auth.ts"
+```
+
+### Model Resolution Logic
+
+<Steps>
+  <Step title="Scan the prompt">
+    The dispatcher scans your prompt for any model name or alias defined in `~/.dispatch/config.yaml`.
+  </Step>
+  
+  <Step title="Resolve to command">
+    If a model or alias is found:
+    - For a **model**: Look up its backend, get the backend's command template
+    - For an **alias**: Resolve to the underlying model, then get the backend command
+    - Apply backend-specific rules (cursor/codex: append `--model`, claude: no `--model` flag)
+  </Step>
+  
+  <Step title="Auto-discover if needed">
+    If you reference a model NOT in config:
+    - If Cursor CLI exists: Run `agent models` to check availability
+    - If found: Auto-add to config with appropriate backend and use it
+    - If not found: Tell user the model isn't available
+  </Step>
+  
+  <Step title="Use default if unspecified">
+    If no model mentioned: Use the `default` model from config (asks for confirmation first)
+  </Step>
+</Steps>
+
+### Multiple Model Mentions
+
+If multiple models are mentioned in a single prompt, the **last matching model** in the config is used.
+
+```bash
+/dispatch "have opus review and sonnet test the auth module"
+# Uses: sonnet (last mentioned)
+```
+
+<Tip>
+For truly parallel execution with different models, dispatch separate tasks instead.
+</Tip>
+
+## Config Requests vs Task Requests
+
+The dispatcher determines what you're asking for before taking action:
+
+<AccordionGroup>
+  <Accordion title="Config Request" icon="gear">
+    Mentions keywords like "config", "add agent", "add to my config", "change model", "set default", "add alias", "create alias"
+    
+    **Behavior:** Reads and modifies `~/.dispatch/config.yaml` inline, then stops. No worker is spawned.
+    
+    **Examples:**
+    ```bash
+    /dispatch "add gpt-5.3 to my config"
+    /dispatch "switch default to sonnet"
+    /dispatch "create a security-reviewer alias using opus"
+    /dispatch "change my default model to gemini"
+    ```
+  </Accordion>
+  
+  <Accordion title="Task Request" icon="list-check">
+    Any request that doesn't match config patterns.
+    
+    **Behavior:** Creates a plan file, spawns a background worker, monitors progress.
+    
+    **Examples:**
+    ```bash
+    /dispatch "review this code"
+    /dispatch "implement OAuth login"
+    /dispatch "write documentation"
+    ```
+  </Accordion>
+</AccordionGroup>
+
+<Warning>
+**Never handles task requests inline.** Even simple tasks go through the plan-and-dispatch flow. This ensures non-blocking execution — the core value of `/dispatch`.
+</Warning>
+
+## Command Patterns
+
+### Security & Reviews
+
+```bash
+/dispatch "do a security review of this project"
+/dispatch "have security-reviewer check my latest changes"
+/dispatch "audit dependencies for vulnerabilities"
+```
+
+### Refactoring
+
+```bash
+/dispatch "refactor the auth module to use JWT"
+/dispatch "modernize the build system to use Vite"
+/dispatch "convert class components to hooks"
+```
+
+### Testing
+
+```bash
+/dispatch "write unit tests for the API endpoints"
+/dispatch "add integration tests for the checkout flow"
+/dispatch "increase test coverage to 80%"
+```
+
+### Documentation
+
+```bash
+/dispatch "update the README to reflect recent changes"
+/dispatch "write API documentation for the new endpoints"
+/dispatch "document the deployment process"
+```
+
+### Parallel Tasks
+
+```bash
+/dispatch "review auth.ts"
+/dispatch "write tests for payments.ts"
+/dispatch "update deployment docs"
+```
+
+<Info>
+Each dispatch command creates a separate worker. All three tasks above run in parallel.
+</Info>
+
+## First-Run Setup
+
+When `~/.dispatch/config.yaml` doesn't exist, the first `/dispatch` command triggers auto-setup:
+
+<Steps>
+  <Step title="Detect CLIs">
+    Checks for available CLIs: `agent` (Cursor), `claude` (Claude Code), `codex` (OpenAI)
+  </Step>
+  
+  <Step title="Discover models">
+    - If Cursor CLI: Run `agent models` to list all available models
+    - If only Claude Code: Use stable aliases (`opus`, `sonnet`, `haiku`)
+    - If Codex CLI: Use known OpenAI model IDs
+  </Step>
+  
+  <Step title="Present options">
+    Show available models and ask which should be your default (via interactive prompt)
+  </Step>
+  
+  <Step title="Generate config">
+    Create `~/.dispatch/config.yaml` with all detected models and your chosen default
+  </Step>
+  
+  <Step title="Continue">
+    Proceed with your original dispatch request — no restart needed
+  </Step>
+</Steps>
+
+## Status Checking
+
+After dispatching, you can check progress at any time:
+
+```bash
+/dispatch "status"
+/dispatch "check"
+/dispatch "how's it going?"
+```
+
+The dispatcher reads the plan file and reports:
+- Which items are completed (`[x]`)
+- Which item is in progress (first `[ ]`)
+- Any blockers (`[?]`) or errors (`[!]`)
+
+## Adding Context to Running Tasks
+
+If you need to provide additional context after dispatching:
+
+```bash
+> /dispatch "update the API docs"
+> Dispatched `update-api-docs` using opus...
+
+> "also note it's installed via npx skills"
+```
+
+The dispatcher **appends your context as a note** to the plan file. The worker reads the plan file as it works, so appended notes are visible before it reaches subsequent checklist items.
+
+<Warning>
+Do NOT try to inject context via the IPC directory — IPC is worker-initiated only. The worker writes questions, the dispatcher writes answers.
+</Warning>
+
+## Backend-Specific Command Construction
+
+How the final CLI command is constructed depends on the backend:
+
+<CodeGroup>
+```bash Cursor Backend
+# Model: gpt-5.3-codex → backend: cursor
+# Command template: agent -p --force --workspace "$(pwd)"
+# Final: appends --model flag
+agent -p --force --workspace "$(pwd)" --model gpt-5.3-codex
+```
+
+```bash Claude Backend
+# Model: opus → backend: claude
+# Command template: claude -p --dangerously-skip-permissions
+# Final: NO --model flag (Claude CLI manages model selection internally)
+env -u CLAUDE_CODE_ENTRYPOINT -u CLAUDECODE claude -p --dangerously-skip-permissions
+```
+
+```bash Codex Backend
+# Model: gpt-5.3-codex → backend: codex
+# Command template: codex exec --full-auto -C "$(pwd)"
+# Final: appends --model flag
+codex exec --full-auto -C "$(pwd)" --model gpt-5.3-codex
+```
+</CodeGroup>
+
+<Info>
+**Why no `--model` for Claude?** The Claude CLI resolves aliases like `opus` to specific versioned model IDs internally. Omitting `--model` lets the CLI use its own default, which always works.
+</Info>
+
+## Error Handling
+
+When a worker fails to start or errors immediately:
+
+<Steps>
+  <Step title="Detect the failure">
+    Worker exits with no items checked off in the plan file
+  </Step>
+  
+  <Step title="Check CLI availability">
+    Verify the required CLI is still installed and authenticated
+  </Step>
+  
+  <Step title="Offer alternatives">
+    List other models/backends available in your config
+  </Step>
+  
+  <Step title="Auto-recover">
+    If you choose an alternative, the dispatcher updates your config default and retries
+  </Step>
+</Steps>
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Config File Reference" icon="file" href="/reference/config-file">
+    Complete schema documentation for ~/.dispatch/config.yaml
+  </Card>
+  
+  <Card title="Plan Files Reference" icon="list-check" href="/reference/plan-files">
+    Plan file format, markers, and IPC protocol
+  </Card>
+</CardGroup>

@@ -1,80 +1,275 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quickstart
+description: Get to a working Dispatch example in under 5 minutes
 ---
 
-## Get started in three steps
-
-Get your documentation site running locally and make your first customization.
-
-### Step 1: Set up your local environment
-
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 2: Deploy your changes
-
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
-
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
-
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 3: Go live
-
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
-
-## Next steps
-
-Now that you have your docs running, explore these key features:
-
-<CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
-</CardGroup>
+This guide gets you from zero to dispatching your first background task.
 
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+  **Already installed?** Skip to [Your First Dispatch](#your-first-dispatch)
 </Note>
+
+## Installation
+
+Install Dispatch as a Claude Code skill:
+
+```bash
+npx skills add bassimeledath/dispatch -g
+```
+
+On first use, Dispatch will auto-configure itself. Let's trigger that now.
+
+## Your First Dispatch
+
+<Steps>
+  <Step title="Run a simple dispatch command">
+    In Claude Code, run:
+    ```bash
+    /dispatch use sonnet to count how many TypeScript files are in this project
+    ```
+    
+    <Note>
+      If this is your first dispatch, setup runs automatically. Choose `opus` or `sonnet` as your default when prompted.
+    </Note>
+  </Step>
+  
+  <Step title="Dispatch creates a plan and spawns a worker">
+    You'll see output like:
+    ```
+    Dispatched count-ts-files using sonnet. Plan:
+      1. Find all .ts and .tsx files
+      2. Count them
+      3. Write summary to output.md
+    
+    What else?
+    ```
+    
+    Your session is immediately free. The worker runs in the background.
+  </Step>
+  
+  <Step title="Check progress (optional)">
+    At any time, ask:
+    ```bash
+    status
+    ```
+    
+    You'll see the checklist with progress:
+    ```
+    count-ts-files progress:
+      [x] Find all .ts and .tsx files
+      [x] Count them
+      [ ] Write summary to output.md
+    ```
+  </Step>
+  
+  <Step title="Wait for completion">
+    When the worker finishes, the dispatcher reports:
+    ```
+    count-ts-files complete. Found 47 TypeScript files.
+    Full report at .dispatch/tasks/count-ts-files/output.md
+    ```
+  </Step>
+</Steps>
+
+## Understanding the Output
+
+Dispatch creates a task directory at `.dispatch/tasks/<task-id>/`:
+
+```bash
+.dispatch/tasks/count-ts-files/
+  plan.md      # Checklist updated as worker progresses
+  output.md    # Final report/summary
+  ipc/         # Question/answer communication (if needed)
+```
+
+<Accordion title="View the plan file">
+  ```bash
+  cat .dispatch/tasks/count-ts-files/plan.md
+  ```
+  
+  Output:
+  ```markdown
+  # Count TypeScript Files
+  
+  - [x] Find all .ts and .tsx files
+  - [x] Count them
+  - [x] Write summary to output.md
+  ```
+  
+  The `[x]` markers show completed items. The worker updates this file as it works.
+</Accordion>
+
+<Accordion title="View the output">
+  ```bash
+  cat .dispatch/tasks/count-ts-files/output.md
+  ```
+  
+  Output:
+  ```markdown
+  # TypeScript File Count
+  
+  Found 47 TypeScript files:
+  - 32 .ts files
+  - 15 .tsx files
+  
+  Largest files:
+  - src/components/Dashboard.tsx (450 lines)
+  - src/lib/api.ts (380 lines)
+  - src/pages/index.tsx (320 lines)
+  ```
+</Accordion>
+
+## Handling Questions
+
+Workers can ask clarifying questions without losing context. Let's try:
+
+```bash
+/dispatch implement the feature described in requirements.txt
+```
+
+If `requirements.txt` doesn't exist, the worker asks:
+
+```
+Worker is asking: "requirements.txt doesn't exist. What feature should I implement?"
+```
+
+You answer:
+
+```
+Add a /health endpoint that returns JSON with uptime and version.
+```
+
+The dispatcher relays your answer, and the worker continues—no restart, no context lost:
+
+```
+Answer sent. Worker is continuing.
+```
+
+## Using Different Models
+
+Dispatch supports multiple models. Specify the model in your prompt:
+
+<CodeGroup>
+```bash Claude Opus
+/dispatch use opus to review this PR for edge cases
+```
+
+```bash Claude Sonnet
+/dispatch use sonnet to refactor the config parser
+```
+
+```bash GPT
+/dispatch use gpt-5.3-codex to generate unit tests
+```
+
+```bash Gemini
+/dispatch use gemini to add JSDoc comments to all functions
+```
+</CodeGroup>
+
+If you don't specify a model, Dispatch uses your default (set during first-run setup).
+
+## Parallel Dispatch
+
+Dispatch multiple tasks simultaneously:
+
+```bash
+/dispatch we need three things done:
+
+1) use sonnet to add error handling to the API endpoints
+2) use opus to review the auth flow for security issues
+3) use gemini to generate API documentation
+
+all three can run in parallel
+```
+
+All three workers start immediately. Your session stays lean. Results arrive as they complete.
+
+## Common Patterns
+
+<AccordionGroup>
+  <Accordion title="Security review">
+    ```bash
+    /dispatch use opus to do a security audit of the auth module
+    ```
+  </Accordion>
+  
+  <Accordion title="Refactoring">
+    ```bash
+    /dispatch use sonnet to refactor the database layer to use Prisma
+    ```
+  </Accordion>
+  
+  <Accordion title="Testing">
+    ```bash
+    /dispatch use sonnet to write unit tests for src/lib/utils.ts
+    ```
+  </Accordion>
+  
+  <Accordion title="Documentation">
+    ```bash
+    /dispatch use gemini to update the README with the new API endpoints
+    ```
+  </Accordion>
+  
+  <Accordion title="Bug fixes">
+    ```bash
+    /dispatch use sonnet to fix the login redirect bug in src/auth.ts
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Checking Status
+
+At any time, ask for status:
+
+```bash
+status
+```
+
+Dispatch shows progress for all active tasks:
+
+```
+Active tasks:
+
+● security-audit (opus):
+  [x] Scan for hardcoded secrets
+  [x] Review authentication logic
+  [ ] Check dependencies for known vulnerabilities
+  [ ] Write findings report
+
+● add-tests (sonnet):
+  [x] Analyze utils.ts functions
+  [ ] Write test cases
+  [ ] Run tests to verify coverage
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Configuration" icon="gear" href="/guides/configuration">
+    Learn about backends, models, and aliases
+  </Card>
+  
+  <Card title="Parallel Tasks" icon="rocket" href="/guides/parallel-tasks">
+    Concurrent execution patterns
+  </Card>
+  
+  <Card title="Architecture" icon="diagram-project" href="/concepts/architecture">
+    How Dispatch works under the hood
+  </Card>
+  
+  <Card title="Examples" icon="code" href="/guides/examples">
+    Real-world dispatch workflows
+  </Card>
+</CardGroup>
+
+## Cleanup
+
+The `.dispatch/` directory contains all task files. Delete it to clean up:
+
+```bash
+rm -rf .dispatch
+```
+
+Task files are ephemeral—they exist for debugging and reference, but aren't required for Dispatch to work.
