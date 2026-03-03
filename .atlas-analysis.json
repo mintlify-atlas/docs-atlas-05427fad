@@ -1,0 +1,81 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "Dispatch",
+  "projectDescription": "A Claude Code skill that 10x's your effective context window by dispatching tasks to background AI workers.",
+  "theme": "aspen",
+  "primaryColor": "#6366f1",
+  "lightColor": "#818cf8",
+  "darkColor": "#4f46e5",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/architecture",
+              "concepts/how-it-works",
+              "concepts/ipc-protocol"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/configuration",
+              "guides/multi-model",
+              "guides/parallel-tasks",
+              "guides/error-handling",
+              "guides/examples"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "Command Reference",
+            "pages": [
+              "reference/dispatch-command",
+              "reference/config-file",
+              "reference/plan-files"
+            ]
+          },
+          {
+            "group": "Development",
+            "pages": [
+              "reference/contributing",
+              "reference/changelog"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Background task execution with fresh context windows",
+    "Multi-model support (Claude, GPT, Gemini)",
+    "Non-blocking worker orchestration",
+    "Bidirectional IPC for questions/answers",
+    "Checklist-based progress tracking",
+    "Parallel task execution",
+    "Auto-discovery and configuration"
+  ],
+  "publicApiSurface": [
+    "/dispatch [task description]",
+    "/dispatch [model selection] [task description]",
+    "Config management via natural language",
+    "~/.dispatch/config.yaml configuration file",
+    ".dispatch/tasks/<task-id>/plan.md checklist files",
+    ".dispatch/tasks/<task-id>/ipc/ communication directory"
+  ]
+}
